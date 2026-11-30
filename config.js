@@ -1,1 +1,1 @@
-window.SURVEY_API = 'https://script.google.com/macros/s/AKfycbwstw23g4LTbxaYZWi-S7yS4mRkUzvph7UEOlTdXFcH9p1u0VW6j1kN-9OB1whvCrhDBA/exec';
+window.SURVEY_API = 'https://script.google.com/macros/s/AKfycbxF0v-0azYc1-HeZA2ya-km3XkAmrT8kUtsu8nn2j7mr2rCyY5yU-rmpyf-x7cGHRCsaw/exec';
