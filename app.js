@@ -61,11 +61,23 @@ function renderDrillNav(){
 function renderBreakdown(rows,c){
  const group=period==='all'?'Year':period==='yearly'?'Month':period==='monthly'?'Week':'Day';
  $('summaryTitle').textContent=({Year:'Annual breakdown',Month:'Monthly breakdown',Week:'Weekly breakdown',Day:'Daily breakdown'})[group];$('summaryColumn').textContent=group;
- $('summaryNote').textContent=group==='Week'?'Weeks count only dates in this month. Open a row for the full week.':group==='Day'?'Select a day to filter survey details.':group==='Month'?'Select a month to open its report. Future months are not yet available.':'Select a year to open its report.';
- const groups=new Map();for(const r of rows){const k=group==='Year'?r.date.slice(0,4)+'-01-01':group==='Month'?r.date.slice(0,7)+'-01':group==='Week'?monday(r.date):r.date;if(!groups.has(k))groups.set(k,{Completed:0,Missed:0,Pending:0,Upcoming:0,first:r.date,last:r.date});const cc=groups.get(k);cc[r.status]++;if(r.date<cc.first)cc.first=r.date;if(r.date>cc.last)cc.last=r.date;}
+ $('summaryNote').textContent=group==='Week'?'All calendar weeks shown. Only tracked dates in this month count. Open a row for the full week.':group==='Day'?'Select a day to filter survey details.':group==='Month'?'Select a month to open its report. Future months are not yet available.':'Select a year to open its report.';
+ const groups=new Map(),empty=()=>({Completed:0,Missed:0,Pending:0,Upcoming:0,first:null,last:null});
+ // Seed the calendar, independent of which dates the backend actually tracks.
+ if(group==='Week')for(let k=monday(data.from);k<=data.end;k=shift(k,7))groups.set(k,empty());
+ for(const r of rows){const k=group==='Year'?r.date.slice(0,4)+'-01-01':group==='Month'?r.date.slice(0,7)+'-01':group==='Week'?monday(r.date):r.date;if(!groups.has(k))groups.set(k,empty());const cc=groups.get(k);cc[r.status]++;if(!cc.first||r.date<cc.first)cc.first=r.date;if(!cc.last||r.date>cc.last)cc.last=r.date;}
  const next=({Year:'yearly',Month:'monthly',Week:'weekly',Day:'day'})[group];const shortDate=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'});
  const num=n=>n.toLocaleString('en-CA');
- $('dayReport').innerHTML=Array.from(groups,([k,cc])=>{const label=group==='Year'?k.slice(0,4):group==='Month'?monthFmt(k):group==='Week'?shortDate(cc.first)+' – '+shortDate(cc.last):fmt(k);const future=k>today&&next!=='day';const total=cc.Completed+cc.Missed+cc.Pending+cc.Upcoming;return `<tr><td>${future?`<span class="breakdown-future">${esc(label)}<small>Upcoming</small></span>`:`<button class="breakdown-link" data-drill="${next}" data-anchor="${k}" aria-label="${group==='Day'?'Show surveys for':'Open '+group.toLowerCase()+' report for'} ${esc(label)}">${esc(label)} <span aria-hidden="true">›</span></button>`}</td><td>${num(total)}</td><td class="green">${num(cc.Completed)}</td><td class="red">${num(cc.Missed)}</td><td>${num(cc.Pending+cc.Upcoming)}</td></tr>`;}).join('')+`<tr><td>Total</td><td>${num(rows.length)}</td><td class="green">${num(c.Completed)}</td><td class="red">${num(c.Missed)}</td><td>${num(c.Pending+c.Upcoming)}</td></tr>`;
+ $('dayReport').innerHTML=Array.from(groups,([k,cc])=>{
+  const first=group==='Week'?(k<data.from?data.from:k):cc.first,last=group==='Week'?(shift(k,6)>data.end?data.end:shift(k,6)):cc.last;
+  const label=group==='Year'?k.slice(0,4):group==='Month'?monthFmt(k):group==='Week'?(first===last?shortDate(first):shortDate(first)+' – '+shortDate(last)):fmt(k);
+  const total=cc.Completed+cc.Missed+cc.Pending+cc.Upcoming;
+  if(group==='Week'&&!total){const reason=last<start?'Before tracking start':start>today?'Tracking not started':'No tracked surveys';return `<tr><td><span class="breakdown-future">${esc(label)}</span></td><td colspan="4" class="muted">${esc(reason)}</td></tr>`;}
+  const future=k>today&&next!=='day',partial=group==='Week'&&start>first&&start<=last;
+  const note=partial?`<span class="breakdown-future"><small>Tracking ${start>today?'starts':'began'} ${esc(shortDate(start))}</small></span>`:'';
+  const link=future?`<span class="breakdown-future">${esc(label)}<small>Upcoming</small></span>`:`<button class="breakdown-link" data-drill="${next}" data-anchor="${k}" aria-label="${group==='Day'?'Show surveys for':'Open '+group.toLowerCase()+' report for'} ${esc(label)}">${esc(label)} <span aria-hidden="true">›</span></button>`;
+  return `<tr><td>${link}${note}</td><td>${num(total)}</td><td class="green">${num(cc.Completed)}</td><td class="red">${num(cc.Missed)}</td><td>${num(cc.Pending+cc.Upcoming)}</td></tr>`;
+ }).join('')+`<tr><td>Total</td><td>${num(rows.length)}</td><td class="green">${num(c.Completed)}</td><td class="red">${num(c.Missed)}</td><td>${num(c.Pending+c.Upcoming)}</td></tr>`;
 }
 function clearDrill(){drillStack=[];dayScope='';}
 async function navigateReport(target,anchor,stack,filter='Missed'){
